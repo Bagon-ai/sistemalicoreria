@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="page-title">Resumen del Día</h1>
+<p class="page-subtitle">{{ now.strftime('%d/%m/%Y — %H:%M') if now else '' }}</p>
+
+<div class="metrics">
+    <div class="metric-card info">
+        <div class="metric-icon">🛒</div>
+        <div class="metric-value">{{ resumen.num_ventas }}</div>
+        <div class="metric-label">Ventas Hoy</div>
+    </div>
+    <div class="metric-card success">
+        <div class="metric-icon">💵</div>
+        <div class="metric-value">{{ '%.2f'|format(resumen.ventas_hoy) }} Bs</div>
+        <div class="metric-label">Vendido Hoy</div>
+    </div>
+    <div class="metric-card {{ 'success' if resumen.ganancia_hoy >= 0 else 'danger' }}">
+        <div class="metric-icon">📈</div>
+        <div class="metric-value">{{ '%.2f'|format(resumen.ganancia_hoy) }} Bs</div>
+        <div class="metric-label">Ganancia Hoy</div>
+    </div>
+    <div class="metric-card {{ 'warning' if resumen.stock_bajo > 0 else 'success' }}">
+        <div class="metric-icon">⚠️</div>
+        <div class="metric-value">{{ resumen.stock_bajo }}</div>
+        <div class="metric-label">Productos Stock Bajo</div>
+    </div>
+    <div class="metric-card {{ 'danger' if resumen.deuda_total > 0 else 'success' }}">
+        <div class="metric-icon">🏦</div>
+        <div class="metric-value">{{ '%.2f'|format(resumen.deuda_total) }} Bs</div>
+        <div class="metric-label">Deudas Pendientes ({{ resumen.compras_pendientes }})</div>
+    </div>
+</div>
+
+{% if stock_bajo %}
+<div class="table-container">
+    <div class="table-header"><h2>⚠️ Productos que necesitan reposición</h2></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>Producto</th>
+                <th class="text-center">Stock Actual</th>
+                <th class="text-center">Mínimo</th>
+                <th class="text-center">Faltan</th>
+            </tr></thead>
+            <tbody>
+            {% for sb in stock_bajo %}
+            <tr>
+                <td><strong>{{ sb.nombre }}</strong></td>
+                <td class="text-center"><span class="badge badge-danger">{{ sb.stock_actual }}</span></td>
+                <td class="text-center">{{ sb.stock_minimo }}</td>
+                <td class="text-center"><strong class="diff-negative">{{ sb.stock_minimo - sb.stock_actual }} unid.</strong></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="table-container">
+    <div class="table-header"><h2>🧾 Últimas Ventas</h2></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>#</th><th>Fecha</th><th>Atendió</th>
+                <th>Productos</th><th class="text-right">Total</th><th>Estado</th>
+            </tr></thead>
+            <tbody>
+            {% for v in ventas_recientes %}
+            <tr class="{{ 'anulada' if v.anulada else '' }}">
+                <td>{{ v.id_venta }}</td>
+                <td>{{ v.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td>{{ v.atendiente }}</td>
+                <td class="detail-text">{{ v.detalle or '—' }}</td>
+                <td class="text-right money">{{ '%.2f'|format(v.total) }} Bs</td>
+                <td>
+                    {% if v.anulada %}
+                        <span class="badge badge-danger">Anulada</span>
+                    {% else %}
+                        <span class="badge badge-success">Completada</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="page-title">Cierres de Caja</h1>
+<p class="page-subtitle">Arqueos de efectivo y control de pagos QR por turno</p>
+
+<div class="table-container">
+    <div class="table-header"><h2>Historial de Cierres</h2></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>#</th><th>Fecha Cierre</th><th>Cajero</th>
+                <th class="text-right">Efectivo Esperado</th>
+                <th class="text-right">Efectivo Contado</th>
+                <th class="text-right">Total QR</th>
+                <th class="text-right">Diferencia</th>
+            </tr></thead>
+            <tbody>
+            {% if not cierres %}
+            <tr><td colspan="7">
+                <div class="empty-state">
+                    <div class="empty-icon">💰</div><p>No hay cierres de caja registrados</p>
+                </div>
+            </td></tr>
+            {% else %}
+            {% for c in cierres %}
+            <tr>
+                <td><strong>{{ c.id_cierre }}</strong></td>
+                <td>{{ c.fecha_cierre.strftime('%d/%m/%Y %H:%M') if c.fecha_cierre is defined and c.fecha_cierre else '—' }}</td>
+                <td>{{ c.cajero }}</td>
+                <td class="text-right money">{{ '%.2f'|format(c.efectivo_esperado) }} Bs</td>
+                <td class="text-right money">{{ '%.2f'|format(c.efectivo_contado) }} Bs</td>
+                <td class="text-right money">{{ '%.2f'|format(c.total_qr) }} Bs</td>
+                <td class="text-right money">
+                    {% if c.diferencia > 0 %}
+                        <span class="diff-positive">+{{ '%.2f'|format(c.diferencia) }} Bs</span>
+                    {% elif c.diferencia < 0 %}
+                        <span class="diff-negative">{{ '%.2f'|format(c.diferencia) }} Bs</span>
+                    {% else %}
+                        <span class="diff-zero">0.00 Bs</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

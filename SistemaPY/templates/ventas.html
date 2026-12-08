@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="page-title">Punto de Venta en Mostrador</h1>
+<p class="page-subtitle">Atención rápida: filtra por categoría o escribe el nombre directamente</p>
+
+<!-- FORMULARIO DE VENTA RÁPIDA CON OPCIÓN DE PAQUETE -->
+<div class="action-box">
+    <h2>⚡ Cobro Rápido en Mostrador</h2>
+
+    <div class="filter-bar">
+        <span class="filter-bar-label">Filtrar:</span>
+        <button type="button" class="badge badge-info filter-btn cat-btn-v" onclick="filtrarCategoriaVenta('todas', this)">
+            ⭐ Todas
+        </button>
+        {% for c in categorias %}
+            <button type="button" class="badge badge-neutral filter-btn cat-btn-v" onclick="filtrarCategoriaVenta('{{ c.id_categoria }}', this)">
+                {{ c.nombre }}
+            </button>
+        {% endfor %}
+    </div>
+
+    <form action="/ventas/nueva" method="POST">
+        <div class="form-grid">
+            <div class="form-group" style="flex: 2;">
+                <label for="buscar_producto">1. Escribe o selecciona producto</label>
+                <input type="text" id="buscar_producto" class="form-control" placeholder="Escribe: pils, fanta, singani..." onkeyup="filtrarTextoVenta(this.value)" autocomplete="off">
+                <select name="id_producto" id="id_producto" class="form-control" size="4" style="margin-top: 6px; height: 110px;" required onchange="actualizarInfoProducto(this)">
+                    {% for p in prods_activos %}
+                        <option value="{{ p.id_producto }}" data-cat="{{ p.id_categoria }}" data-precio="{{ p.precio_venta }}" data-stock="{{ p.stock_actual }}">
+                            [{{ p.categoria }}] {{ p.nombre }} — {{ '%.2f'|format(p.precio_venta) }} Bs (Stock: {{ p.stock_actual }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div id="modo-individual">
+                <div class="form-group" style="max-width: 110px;">
+                    <label for="cantidad">2. Cantidad</label>
+                    <input type="number" name="cantidad" id="cantidad" class="form-control" value="1" min="1" required onchange="recalcularTotalVenta()" onkeyup="recalcularTotalVenta()">
+                </div>
+            </div>
+
+            <div id="modo-paquete" style="display: none;">
+                <div class="form-group" style="max-width: 110px;">
+                    <label for="cantidad_paquetes">Paquetes</label>
+                    <input type="number" name="cantidad_paquetes" id="cantidad_paquetes" class="form-control" value="1" min="1" onchange="recalcularTotalVenta()" onkeyup="recalcularTotalVenta()">
+                </div>
+                <div class="form-group" style="max-width: 110px; margin-top: 8px;">
+                    <label for="unidades_x_paquete">Unid x Paquete</label>
+                    <input type="number" name="unidades_x_paquete" id="unidades_x_paquete" class="form-control" value="6" min="2" onchange="recalcularTotalVenta()" onkeyup="recalcularTotalVenta()">
+                </div>
+                <div class="form-group" style="max-width: 130px; margin-top: 8px;">
+                    <label for="precio_paquete">Precio Pack (Bs)</label>
+                    <input type="number" step="0.50" name="precio_paquete" id="precio_paquete" class="form-control" placeholder="Ej: 80.00" onchange="recalcularTotalVenta()" onkeyup="recalcularTotalVenta()">
+                </div>
+            </div>
+
+            <div class="form-group" style="max-width: 150px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding-top: 6px;">
+                    <input type="checkbox" name="es_paquete" id="toggle_paquete" onchange="toggleModoPaquete()" style="transform: scale(1.3);">
+                    <span>📦 Venta por Paquete</span>
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label for="id_metodo">3. Pago</label>
+                <select name="id_metodo" id="id_metodo" class="form-control" required>
+                    {% for m in metodos_pago %}
+                        <option value="{{ m.id_metodo }}">{{ m.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="id_usuario">4. Atendió</label>
+                <select name="id_usuario" id="id_usuario" class="form-control" required>
+                    {% for u in usuarios %}
+                        <option value="{{ u.id_usuario }}">{{ u.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <div class="filter-bar-label">Total:</div>
+                <div id="total_cobro_preview" style="font-size: 1.4rem; font-weight: 700; color: var(--success); height: 38px; display: flex; align-items: center;">
+                    0.00 Bs
+                </div>
+            </div>
+
+            <div class="form-group">
+                <button type="submit" class="btn btn-success" style="height: 42px; width: 100%;">
+                    🛒 Cobrar Venta
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- HISTORIAL DE VENTAS -->
+<div class="table-container">
+    <div class="table-header"><h2>Historial de Ventas</h2></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>#</th><th>Fecha y Hora</th><th>Atendió</th>
+                <th>Productos</th><th>Pagos</th>
+                <th class="text-right">Total</th><th>Estado</th><th class="text-center">Acción</th>
+            </tr></thead>
+            <tbody>
+            {% if not ventas %}
+            <tr><td colspan="8">
+                <div class="empty-state">
+                    <div class="empty-icon">🛒</div><p>No hay ventas registradas</p>
+                </div>
+            </td></tr>
+            {% else %}
+            {% for v in ventas %}
+            <tr class="{{ 'anulada' if v.anulada else '' }}">
+                <td><strong>{{ v.id_venta }}</strong></td>
+                <td>{{ v.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td>{{ v.atendiente }}</td>
+                <td class="detail-text">{{ v.detalle or '—' }}</td>
+                <td class="detail-text">{{ v.pagos or '—' }}</td>
+                <td class="text-right money">{{ '%.2f'|format(v.total) }} Bs</td>
+                <td>
+                    {% if v.anulada %}
+                        <span class="badge badge-danger">Anulada</span>
+                    {% else %}
+                        <span class="badge badge-success">Completada</span>
+                    {% endif %}
+                </td>
+                <td class="text-center">
+                    {% if not v.anulada %}
+                    <form action="/ventas/anular/{{ v.id_venta }}" method="POST" onsubmit="return confirm('¿Seguro que deseas anular esta venta? El stock volverá a sumarse a los productos.');" style="display:inline;">
+                        <button type="submit" class="btn-danger-sm">Anular</button>
+                    </form>
+                    {% else %}
+                    <span style="font-size: 0.75rem; color: var(--text-light);">Restituido</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

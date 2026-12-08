@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h1 class="page-title">Gestión de Productos</h1>
+        <p class="page-subtitle">{{ productos|length }} productos en inventario</p>
+    </div>
+    <div style="display: flex; gap: 10px;">
+        <button onclick="toggleBox('box-categoria')" class="btn btn-primary" style="font-size: 0.85rem;">
+            📁 + Nueva Categoría
+        </button>
+        <button onclick="toggleBox('box-producto')" class="btn btn-success" style="font-size: 0.85rem;">
+            📦 + Nuevo Producto
+        </button>
+    </div>
+</div>
+
+<!-- FORMULARIO 1: CREAR CATEGORÍA -->
+<div id="box-categoria" class="action-box" style="display: none; border-top-color: var(--secondary); background: #fdfefe;">
+    <h2>📁 Agregar Nueva Categoría</h2>
+    <form action="/categorias/nueva" method="POST">
+        <div style="display: flex; gap: 12px; align-items: flex-end; max-width: 600px;">
+            <div class="form-group" style="flex: 1;">
+                <label for="cat_nombre">Nombre de la categoría (ej: Vinos, Snacks, Cigarros)</label>
+                <input type="text" name="nombre" id="cat_nombre" class="form-control" placeholder="Ej: Vinos de Mesa" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar Categoría</button>
+            <button type="button" class="btn btn-danger-sm" onclick="toggleBox('box-categoria')" style="height: 42px;">Cancelar</button>
+        </div>
+    </form>
+</div>
+
+<!-- FORMULARIO 2: CREAR PRODUCTO -->
+<div id="box-producto" class="action-box" style="display: none; background: #fdfefe;">
+    <h2>📦 Registrar Nuevo Producto en el Negocio</h2>
+    <form action="/productos/nuevo" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="prod_nombre">Nombre del Producto</label>
+                <input type="text" name="nombre" id="prod_nombre" class="form-control" placeholder="Ej: Fanta Naranja 2L" required>
+            </div>
+            <div class="form-group">
+                <label for="prod_cat">Categoría</label>
+                <select name="id_categoria" id="prod_cat" class="form-control" required>
+                    <option value="">-- Seleccionar --</option>
+                    {% for c in categorias %}
+                        <option value="{{ c.id_categoria }}">{{ c.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" style="max-width: 130px;">
+                <label for="prod_precio">Precio Venta (Bs)</label>
+                <input type="number" step="0.50" name="precio_venta" id="prod_precio" class="form-control" placeholder="12.00" required>
+            </div>
+            <div class="form-group" style="max-width: 130px;">
+                <label for="prod_costo">Costo Inicial (Bs)</label>
+                <input type="number" step="0.50" name="costo_inicial" id="prod_costo" class="form-control" placeholder="9.00" value="0.00">
+            </div>
+            <div class="form-group" style="max-width: 110px;">
+                <label for="prod_stock">Stock Inicial</label>
+                <input type="number" name="stock_actual" id="prod_stock" class="form-control" value="0">
+            </div>
+            <div class="form-group" style="max-width: 110px;">
+                <label for="prod_min">Stock Mínimo</label>
+                <input type="number" name="stock_minimo" id="prod_min" class="form-control" value="6">
+            </div>
+            <div class="form-group">
+                <label for="prod_barras">Cód. Barras (Opcional)</label>
+                <input type="text" name="codigo_barras" id="prod_barras" class="form-control" placeholder="Escanear...">
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-success">Guardar Producto</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- TABLA DE PRODUCTOS -->
+<div class="table-container">
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>ID</th><th>Producto</th><th>Categoría</th>
+                <th class="text-right">Precio Venta</th>
+                <th class="text-right">Costo Prom.</th>
+                <th class="text-right">Margen</th>
+                <th class="text-center">Stock</th>
+                <th>Nivel</th>
+                <th class="text-center">Estado</th>
+                <th class="text-center">Acciones</th>
+            </tr></thead>
+            <tbody>
+            {% for p in productos %}
+                {% set margen = ((p.precio_venta - p.costo_promedio) / p.precio_venta * 100) if p.costo_promedio > 0 else 0 %}
+                {% set stock_pct = [100, (p.stock_actual / (p.stock_minimo * 3) * 100)]|min if p.stock_minimo > 0 else 100 %}
+                {% set stock_class = 'danger' if p.stock_actual <= p.stock_minimo else ('warning' if p.stock_actual <= p.stock_minimo * 2 else 'ok') %}
+            <tr class="{{ 'prod-inactivo' if not p.activo else '' }}">
+                <td>{{ p.id_producto }}</td>
+                <td id="nombre-view-{{ p.id_producto }}"><strong>{{ p.nombre }}</strong></td>
+                <td><span class="badge badge-info">{{ p.categoria }}</span></td>
+                <td class="text-right money" id="precio-view-{{ p.id_producto }}">{{ '%.2f'|format(p.precio_venta) }} Bs</td>
+                <td class="text-right money">{{ '%.2f'|format(p.costo_promedio) }} Bs</td>
+                <td class="text-right">
+                    <span class="badge {{ 'badge-success' if margen >= 25 else 'badge-warning' }}">{{ '%.0f'|format(margen) }}%</span>
+                </td>
+                <td class="text-center">
+                    <strong>{{ p.stock_actual }}</strong>
+                    <span style="color:var(--text-light);font-size:0.75rem">/ mín {{ p.stock_minimo }}</span>
+                </td>
+                <td>
+                    <div class="stock-bar-container">
+                        <div class="stock-bar {{ stock_class }}" data-pct="{{ stock_pct }}"></div>
+                    </div>
+                </td>
+                <td class="text-center">
+                    {% if p.activo %}
+                        <span class="badge badge-success">Activo</span>
+                    {% else %}
+                        <span class="badge badge-neutral">Inactivo</span>
+                    {% endif %}
+                </td>
+                <td class="text-center" style="white-space: nowrap;">
+                    <button type="button" class="btn-danger-sm" style="color: var(--info); border-color: var(--info); background: rgba(116,185,255,0.1);" data-id="{{ p.id_producto }}" onclick="toggleEdit(this.dataset.id)" title="Editar producto">
+                        ✏️
+                    </button>
+                    <form action="/productos/toggle/{{ p.id_producto }}" method="POST" style="display:inline;">
+                        {% if p.activo %}
+                            <button type="submit" class="btn-danger-sm" title="Desactivar">🚫</button>
+                        {% else %}
+                            <button type="submit" class="btn-danger-sm" style="color:var(--success);border-color:var(--success);background:rgba(0,184,148,0.1);" title="Reactivar">✅</button>
+                        {% endif %}
+                    </form>
+                    <form action="/productos/eliminar/{{ p.id_producto }}" method="POST" style="display:inline;" onsubmit="return confirm('¿Eliminar {{ p.nombre }}?\n\nSi tiene ventas o compras previas, se desactivará en vez de borrarse.');">
+                        <button type="submit" class="btn-danger-sm" title="Eliminar producto">🗑️</button>
+                    </form>
+                </td>
+            </tr>
+
+            <tr id="edit-row-{{ p.id_producto }}" style="display: none; background: #fffde7;">
+                <td colspan="10" style="padding: 12px 16px;">
+                    <form action="/productos/editar/{{ p.id_producto }}" method="POST">
+                        <div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
+                            <div class="form-group">
+                                <label>Nombre</label>
+                                <input type="text" name="nombre" class="form-control" value="{{ p.nombre }}" required style="min-width: 200px;">
+                            </div>
+                            <div class="form-group">
+                                <label>Categoría</label>
+                                <select name="id_categoria" class="form-control" required>
+                                    {% for c in categorias %}
+                                        <option value="{{ c.id_categoria }}" {{ 'selected' if c.nombre == p.categoria else '' }}>{{ c.nombre }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group" style="max-width: 130px;">
+                                <label>Precio Venta (Bs)</label>
+                                <input type="number" step="0.50" name="precio_venta" class="form-control" value="{{ '%.2f'|format(p.precio_venta) }}" required>
+                            </div>
+                            <div class="form-group" style="max-width: 110px;">
+                                <label>Stock Mínimo</label>
+                                <input type="number" name="stock_minimo" class="form-control" value="{{ p.stock_minimo }}">
+                            </div>
+                            <button type="submit" class="btn btn-success" style="height: 38px; font-size: 0.85rem;">💾 Guardar</button>
+                            <button type="button" class="btn-danger-sm" data-id="{{ p.id_producto }}" onclick="toggleEdit(this.dataset.id)" style="height: 38px;">Cancelar</button>
+                        </div>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

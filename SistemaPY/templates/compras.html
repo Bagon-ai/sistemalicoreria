@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h1 class="page-title">Compras a Proveedores</h1>
+        <p class="page-subtitle">Registra compras de mercadería (aumenta el stock y actualiza el costo ponderado)</p>
+    </div>
+    <button onclick="toggleBox('box-proveedor')" class="btn btn-primary" style="font-size: 0.85rem;">
+        🚚 + Nuevo Proveedor
+    </button>
+</div>
+
+<!-- FORMULARIO NUEVO PROVEEDOR (Desplegable) -->
+<div id="box-proveedor" class="action-box" style="display: none; border-top-color: var(--secondary);">
+    <h2>🚚 Registrar Nuevo Proveedor o Agencia</h2>
+    <form action="/proveedores/nuevo" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="prov_empresa">Nombre / Empresa</label>
+                <input type="text" name="nombre_empresa" id="prov_empresa" class="form-control" placeholder="Ej: Cervecería Paceña, Distribuidor Sur..." required>
+            </div>
+            <div class="form-group">
+                <label for="prov_tel">Teléfono / WhatsApp</label>
+                <input type="text" name="telefono" id="prov_tel" class="form-control" placeholder="70012345">
+            </div>
+            <div class="form-group">
+                <label for="prov_dia">Día habitual de visita</label>
+                <select name="dia_visita" id="prov_dia" class="form-control">
+                    <option value="">-- No especificado --</option>
+                    <option value="Lunes">Lunes</option>
+                    <option value="Martes">Martes</option>
+                    <option value="Miércoles">Miércoles</option>
+                    <option value="Jueves">Jueves</option>
+                    <option value="Viernes">Viernes</option>
+                    <option value="Sábado">Sábado</option>
+                    <option value="Domingo">Domingo</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex-direction: row; align-items: center; gap: 8px; padding-bottom: 10px;">
+                <input type="checkbox" name="es_agencia" id="prov_agencia" style="transform: scale(1.3);">
+                <label for="prov_agencia" style="margin: 0; text-transform: none;">¿Es agencia oficial?</label>
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary">Guardar Proveedor</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- FORMULARIO DE NUEVA COMPRA -->
+<div class="action-box">
+    <h2>🚚 Ingreso de Mercadería por Proveedor</h2>
+
+    <div class="filter-bar">
+        <span class="filter-bar-label">Categoría a Comprar:</span>
+        <button type="button" class="badge badge-info filter-btn cat-btn-c" onclick="filtrarCategoriaCompra('todas', this)">
+            ⭐ Todas
+        </button>
+        {% for c in categorias %}
+            <button type="button" class="badge badge-neutral filter-btn cat-btn-c" onclick="filtrarCategoriaCompra('{{ c.id_categoria }}', this)">
+                {{ c.nombre }}
+            </button>
+        {% endfor %}
+    </div>
+
+    <form action="/compras/nueva" method="POST">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="id_proveedor_c">1. Proveedor / Agencia</label>
+                <select name="id_proveedor" id="id_proveedor_c" class="form-control" required onchange="filtrarPorProveedor(this.value)">
+                    <option value="">-- Seleccionar Proveedor --</option>
+                    {% for prov in proveedores %}
+                        <option value="{{ prov.id_proveedor }}">{{ prov.nombre_empresa }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="flex: 2;">
+                <label for="buscar_producto_c">2. Escribe o selecciona producto a reponer</label>
+                <input type="text" id="buscar_producto_c" class="form-control" placeholder="Escribe: pils, fanta, helado..." onkeyup="filtrarTextoCompra(this.value)" autocomplete="off">
+                <select name="id_producto" id="id_producto_c" class="form-control" size="4" style="margin-top: 6px; height: 110px;" required>
+                    {% for p in prods_activos %}
+                        <option value="{{ p.id_producto }}" data-cat="{{ p.id_categoria }}" data-costo="{{ p.costo_promedio }}">
+                            [{{ p.categoria }}] {{ p.nombre }} (Stock actual: {{ p.stock_actual }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="max-width: 105px;">
+                <label for="cantidad_empaques">Cajas/Packs</label>
+                <input type="number" name="cantidad_empaques" id="cantidad_empaques" class="form-control" value="1" min="1" required>
+            </div>
+            <div class="form-group" style="max-width: 110px;">
+                <label for="unidades_por_empaque">Unid x Caja</label>
+                <input type="number" name="unidades_por_empaque" id="unidades_por_empaque" class="form-control" value="12" min="1" required>
+            </div>
+            <div class="form-group" style="max-width: 130px;">
+                <label for="costo_por_empaque">Costo Total Caja</label>
+                <input type="number" step="0.50" name="costo_por_empaque" id="costo_por_empaque" class="form-control" placeholder="132.00" required>
+            </div>
+            <div class="form-group" style="max-width: 130px;">
+                <label for="monto_pagado">Monto Pagado</label>
+                <input type="number" step="0.50" name="monto_pagado" id="monto_pagado" class="form-control" placeholder="0 = a crédito" value="0">
+            </div>
+            <div class="form-group">
+                <label for="id_metodo_c">Método Pago</label>
+                <select name="id_metodo" id="id_metodo_c" class="form-control" required>
+                    {% for m in metodos_pago %}
+                        <option value="{{ m.id_metodo }}">{{ m.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="id_usuario_c">Recibió</label>
+                <select name="id_usuario" id="id_usuario_c" class="form-control" required>
+                    {% for u in usuarios %}
+                        <option value="{{ u.id_usuario }}">{{ u.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary" style="height: 42px; width: 100%;">
+                    📥 Guardar Compra
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- HISTORIAL DE COMPRAS Y DEUDAS -->
+<div class="table-container">
+    <div class="table-header"><h2>Historial de Compras y Deudas</h2></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>#</th><th>Fecha</th><th>Proveedor</th><th>Detalle</th>
+                <th class="text-right">Total</th>
+                <th class="text-right">Pagado</th>
+                <th class="text-right">Saldo</th>
+                <th class="text-center">Estado / Abonar</th>
+            </tr></thead>
+            <tbody>
+            {% if not compras %}
+            <tr><td colspan="8">
+                <div class="empty-state">
+                    <div class="empty-icon">🚚</div><p>No hay compras registradas</p>
+                </div>
+            </td></tr>
+            {% else %}
+            {% for c in compras %}
+            <tr>
+                <td><strong>{{ c.id_compra }}</strong></td>
+                <td>{{ c.fecha_compra.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td><strong>{{ c.nombre_empresa }}</strong></td>
+                <td class="detail-text">{{ c.detalle or '—' }}</td>
+                <td class="text-right money">{{ '%.2f'|format(c.total_compra) }} Bs</td>
+                <td class="text-right money">{{ '%.2f'|format(c.total_pagado) }} Bs</td>
+                <td class="text-right money">
+                    {% if c.saldo > 0 %}
+                        <span class="diff-negative">{{ '%.2f'|format(c.saldo) }} Bs</span>
+                    {% else %}
+                        {{ '%.2f'|format(c.saldo) }} Bs
+                    {% endif %}
+                </td>
+                <td class="text-center">
+                    {% if c.estado_pago == 'Pagado' %}
+                        <span class="badge badge-success">Pagado</span>
+                    {% else %}
+                        <form action="/compras/abonar" method="POST" style="display: flex; gap: 4px; align-items: center; justify-content: center;">
+                            <input type="hidden" name="id_compra" value="{{ c.id_compra }}">
+                            <input type="hidden" name="id_metodo" value="1">
+                            <input type="number" step="0.50" name="monto" value="{{ '%.2f'|format(c.saldo) }}" style="width: 75px; padding: 4px; font-size: 0.8rem; border: 1px solid var(--border); border-radius: 4px;" required>
+                            <button type="submit" class="btn btn-success" style="padding: 4px 8px; font-size: 0.75rem;" title="Registrar pago al proveedor">
+                                Pagar
+                            </button>
+                        </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Licorería — Panel de Administración{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+
+{% set menu = [
+    ('resumen',   '📊', 'Resumen'),
+    ('productos', '📦', 'Productos'),
+    ('ventas',    '🛒', 'Punto de Venta'),
+    ('compras',   '🚚', 'Compras y Deudas'),
+    ('stock',     '⚠️', 'Stock Bajo'),
+    ('cierres',   '💰', 'Cierre de Caja'),
+    ('ganancias', '📈', 'Ganancias'),
+] %}
+
+<aside class="sidebar">
+    <div class="sidebar-header">
+        <h1>🍻 Licorería</h1>
+        <p>Panel de Administración</p>
+    </div>
+    <nav>
+        {% for key, icon, label in menu %}
+        <a href="/{{ key }}" class="{{ 'active' if pagina == key else '' }}">
+            <span class="icon">{{ icon }}</span>
+            {{ label }}
+        </a>
+        {% endfor %}
+    </nav>
+</aside>
+
+<main class="main" data-prov-prods='{{ prov_prods|tojson if prov_prods is defined else "{}" }}'>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">
+              <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+    <footer class="footer">
+        Licorería — Panel de Administración
+    </footer>
+</main>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

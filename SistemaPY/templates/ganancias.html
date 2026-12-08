@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="page-title">Ganancias Diarias</h1>
+<p class="page-subtitle">Últimos 30 días de ventas, costos y utilidad neta</p>
+
+<div class="metrics">
+    <div class="metric-card info">
+        <div class="metric-icon">💵</div>
+        <div class="metric-value">{{ '%.2f'|format(total_ventas) }} Bs</div>
+        <div class="metric-label">Ventas (30 días)</div>
+    </div>
+    <div class="metric-card warning">
+        <div class="metric-icon">📦</div>
+        <div class="metric-value">{{ '%.2f'|format(total_costo) }} Bs</div>
+        <div class="metric-label">Costo Mercadería</div>
+    </div>
+    <div class="metric-card {{ 'success' if total_ganancia >= 0 else 'danger' }}">
+        <div class="metric-icon">📈</div>
+        <div class="metric-value">{{ '%.2f'|format(total_ganancia) }} Bs</div>
+        <div class="metric-label">Ganancia Neta</div>
+    </div>
+</div>
+
+<div class="table-container">
+    <div class="table-header"><h2>Detalle Diario</h2></div>
+    <div class="table-scroll">
+        <table>
+            <thead><tr>
+                <th>Fecha</th>
+                <th class="text-right">Ventas</th>
+                <th class="text-right">Costo</th>
+                <th class="text-right">Ganancia</th>
+            </tr></thead>
+            <tbody>
+            {% if not ganancias %}
+            <tr><td colspan="4">
+                <div class="empty-state">
+                    <div class="empty-icon">📈</div><p>No hay datos de ganancias registrados</p>
+                </div>
+            </td></tr>
+            {% else %}
+            {% for d in ganancias %}
+            <tr>
+                <td><strong>{{ d.dia }}</strong></td>
+                <td class="text-right money">{{ '%.2f'|format(d.ventas) }} Bs</td>
+                <td class="text-right money">{{ '%.2f'|format(d.costo) }} Bs</td>
+                <td class="text-right money">
+                    <span class="{{ 'diff-positive' if d.ganancia >= 0 else 'diff-negative' }}">
+                        {{ '%.2f'|format(d.ganancia) }} Bs
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
